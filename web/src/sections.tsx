@@ -387,8 +387,8 @@ export function HallOfFame({ data, totals }: { data: Data; totals: Totals }) {
  *
  * A name the export disambiguated ("Alex K.") takes both initials, since its
  * first two letters are exactly what's contested. Everyone else takes a prefix,
- * grown until it's unique — a chat with both a Jakob and a Jack needs three
- * letters to tell their columns apart.
+ * grown until it's unique — a chat containing both a Sam and a Sammy needs
+ * three letters to tell their columns apart.
  */
 export function abbrevMap(names: string[]) {
   const out = new Map<string, string>();
