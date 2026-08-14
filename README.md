@@ -1,4 +1,4 @@
-# Wrapped
+# IMessage Wrapped
 
 A reaction leaderboard for an iMessage group chat, as a static site.
 
