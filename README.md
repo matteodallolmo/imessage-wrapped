@@ -2,6 +2,8 @@
 
 A reaction leaderboard for an iMessage group chat, as a static site.
 
+<img width="488" height="689" alt="Screenshot 2026-08-14 alle 1 15 59 PM" src="https://github.com/user-attachments/assets/bdef1305-675f-4fd1-898c-0991d00c4e23" />
+
 `export.py` reads `~/Library/Messages/chat.db` read-only and emits a compact
 JSON payload; the browser does all the filtering, so changing the date range or
 toggling a reaction kind recomputes instantly with no server involved.
