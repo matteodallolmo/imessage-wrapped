@@ -1,0 +1,779 @@
+/* ------------------------------------------------------------------ tokens
+   Dark only, deliberately — no light palette and no prefers-color-scheme
+   override, so every viewer sees the same thing regardless of their phone
+   setting. Series hues are the validated categorical set (7 slots, all six
+   checks pass against the #1a1a19 dark surface). */
+
+:root {
+  color-scheme: dark;
+
+  --plane: #0d0d0d;
+  --surface: #1a1a19;
+  --surface-2: #222220;
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  --muted: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --ring: rgba(255, 255, 255, 0.1);
+  --gold: #c98500;
+
+  /* Tier 1 — the validated categorical set. All six checks pass against the
+     #1a1a19 surface (worst adjacent CVD ΔE 8.4). */
+  --s1: #3987e5;
+  --s2: #d95926;
+  --s3: #199e70;
+  --s4: #c98500;
+  --s5: #d55181;
+  --s6: #008300;
+  --s7: #9085e9;
+
+  /* Tier 2 — same seven hues, +0.16 OKLCH lightness and a little more chroma,
+     for chats with more than seven people on the board (Babas 13, 6675 12).
+     Chroma, CVD (9.8), normal-vision (21.6) and contrast all pass; it sits
+     outside the single-tier lightness band *by construction*, which is the
+     price of a second tier and is legal here because every mark that carries a
+     series color also carries the person's name beside it. Same-hue tier1↔tier2
+     separation is ΔE 11.9. A third (darker) tier was measured and rejected — it
+     fails CVD separation at every lightness. */
+  --s8: #5db9ff;
+  --s9: #ff8349;
+  --s10: #43d59d;
+  --s11: #ffb430;
+  --s12: #ff79b1;
+  --s13: #35b930;
+  --s14: #c1b4ff;
+
+  --seq-1: #cde2fb;
+  --seq-2: #86b6ef;
+  --seq-3: #3987e5;
+  --seq-4: #256abf;
+  --seq-5: #184f95;
+
+  --r: 14px;
+  --pad: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--plane);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ------------------------------------------------------------------ shell */
+
+.app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 12px calc(48px + env(safe-area-inset-bottom));
+}
+
+.masthead {
+  padding: 22px 4px 14px;
+}
+
+.masthead h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.masthead p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ filters
+   One filter row above everything it scopes — never inside a chart card. */
+
+.filters {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--plane) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  margin: 0 -12px;
+  padding: 8px 12px 10px;
+  border-bottom: 1px solid var(--grid);
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  background: var(--surface-2);
+  border-radius: 11px;
+  padding: 3px;
+}
+
+.segmented button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink-2);
+  transition: background 0.15s, color 0.15s;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* Which chat you're looking at — above the masthead, because it reframes the
+   whole page rather than filtering within it. Only rendered when a deployment
+   ships more than one. */
+.chatpick {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chatpick::-webkit-scrollbar {
+  display: none;
+}
+
+.chatpick button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid var(--grid);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 560;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.chatpick button[aria-selected="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--plane);
+}
+
+.rangeline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.rangeline strong {
+  color: var(--ink-2);
+  font-weight: 550;
+}
+
+.linkish {
+  color: var(--s1);
+  font-size: 12.5px;
+  font-weight: 550;
+  padding: 12px 2px;
+  min-height: 44px;
+}
+
+/* two-handle range slider */
+
+.slider {
+  position: relative;
+  height: 44px;
+  margin-top: 2px;
+}
+
+.slider .track {
+  position: absolute;
+  top: 20px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--axis);
+}
+
+.slider .fill {
+  position: absolute;
+  top: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--s1);
+}
+
+.slider input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 3px solid var(--plane);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: grab;
+}
+
+.slider input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 3px solid var(--plane);
+}
+
+/* reaction chips */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 550;
+  opacity: 0.45;
+  transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.chip[aria-pressed="true"] {
+  opacity: 1;
+  border-color: var(--ring);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.chip .glyph {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.chip .n {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.more {
+  opacity: 1;
+  color: var(--s1);
+  background: none;
+  border-color: var(--ring);
+}
+
+/* ------------------------------------------------------------------ cards */
+
+section.card {
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: var(--r);
+  padding: var(--pad);
+  margin-top: 14px;
+}
+
+.card > h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.card > .sub {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.empty {
+  padding: 26px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+/* ------------------------------------------------------------------ podium */
+
+.podium {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  gap: 8px;
+}
+
+.pod {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 650;
+  color: #fff;
+  border: 2px solid var(--surface);
+}
+
+.pod.first .avatar {
+  width: 62px;
+  height: 62px;
+  font-size: 22px;
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.pod .who {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.pod .val {
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.pod.first .val {
+  font-size: 28px;
+}
+
+.pod .unit {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.plinth {
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  padding-top: 2px;
+}
+
+/* Third place is the floor at 20px so its numeral sits comfortably; first and
+   second scale up from there on the original 2.31 / 1.54 / 1 ratio. */
+.pod.first .plinth {
+  height: 46px;
+}
+.pod.second .plinth {
+  height: 31px;
+}
+.pod.third .plinth {
+  height: 20px;
+}
+
+/* ------------------------------------------------------------------ bars */
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.barrow {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 5px 0;
+  min-height: 44px;
+}
+
+.barhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.barname {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 570;
+  min-width: 0;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.barval {
+  font-size: 14px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.barval small {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11px;
+  margin-left: 3px;
+}
+
+.bartrack {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.barfill {
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  min-width: 3px;
+}
+
+.barkinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 0 3px 16px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.barkinds span {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ hall of fame */
+
+.hof {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hofrow {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.hofrow:first-child {
+  border-top: none;
+}
+
+.rank {
+  font-size: 13px;
+  font-weight: 640;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 1px;
+}
+
+.hofrow.top .rank {
+  color: var(--gold);
+}
+
+.hoftext {
+  font-size: 14.5px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+/* The box is sized by an inline aspect-ratio from the export, so the row holds
+   its height before the image loads. max-height keeps a tall portrait photo
+   from eating the whole phone screen; width follows from the ratio. */
+.hofmedia {
+  position: relative;
+  max-width: min(100%, 240px);
+  max-height: 220px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--grid);
+}
+
+.hofmedia img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Chips sit on the photo, so their colors are absolute rather than themed —
+   a themed ink would be invisible against half the images. */
+.hofmediatag {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(4px);
+}
+
+.hofplay {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+/* Triangle, centered by shifting half the left border's optical weight. */
+.hofplay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0;
+  height: 0;
+  transform: translateX(2px);
+  border-left: 12px solid #fff;
+  border-top: 7.5px solid transparent;
+  border-bottom: 7.5px solid transparent;
+}
+
+.msglink {
+  color: var(--s1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  overflow-wrap: anywhere;
+  /* generous padding so the tap target clears 44px without moving the text */
+  padding: 6px 1px;
+  margin: -6px 0;
+}
+
+.hofmeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.hofwho {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.hofreacts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hofreacts b {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------------ matrix */
+
+.matrixwrap {
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+
+table.matrix {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin: 0 auto;
+}
+
+table.matrix th {
+  font-weight: 550;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  padding: 2px;
+}
+
+table.matrix th.col {
+  height: 22px;
+}
+
+table.matrix th.row {
+  text-align: right;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+table.matrix td {
+  width: 34px;
+  height: 30px;
+  text-align: center;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+table.matrix td.self {
+  background: transparent;
+  color: var(--grid);
+}
+
+table.matrix td.hot {
+  color: #fff;
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.legend .swatches {
+  display: flex;
+  gap: 2px;
+}
+
+.legend i {
+  width: 20px;
+  height: 9px;
+  border-radius: 2px;
+  display: block;
+}
+
+.callout {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.callout b {
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------------ trend */
+
+.trend {
+  width: 100%;
+  height: 108px;
+  display: block;
+  overflow: visible;
+}
+
+.trendaxis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ footer */
+
+.foot {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (min-width: 560px) {
+  .masthead h1 {
+    font-size: 32px;
+  }
+  table.matrix td {
+    width: 42px;
+  }
+}

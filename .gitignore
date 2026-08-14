@@ -1,0 +1,39 @@
+# Build & dependency output
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+tsconfig.tsbuildinfo
+
+# Vercel link + local env
+.vercel
+.env*
+
+# ---------------------------------------------------------------- chat content
+#
+# Everything below is derived from ~/Library/Messages/chat.db and is the actual
+# content of a private group chat — message text and 185 photos. It is
+# regenerated in ~30 seconds by ./refresh.sh, so there is no reason to put it in
+# git history, where a delete doesn't remove it.
+web/public/data-*.json
+web/public/datasets.json
+web/public/media/
+web/public/og.png
+.thumbcache/
+
+# people.json maps real phone numbers and email addresses to names. It IS
+# hand-edited config the project needs, but it's personal data about seven
+# people who didn't consent to being in a repo — regenerate it from Contacts
+# with `rm people.json && ./.venv/bin/python export.py`, then re-enter
+# the names. Delete this line if you'd rather keep it versioned.
+people.json
+
+# Real phone numbers / emails; see aliases.example.json
+aliases.json
+
+# Private notes: names the real chat, people and URL
+NOTES.md
+
+# Site + Vercel config; see config.example.json
+config.json

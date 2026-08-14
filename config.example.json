@@ -1,0 +1,30 @@
+{
+  "orgId": "team_YOUR_VERCEL_ORG_ID",
+  "defaultSite": "myChat",
+  "datasets": {
+    "myChat": {
+      "title": "The Group Chat 🎉",
+      "label": "Main",
+      "chat_ids": [
+        1234,
+        5678
+      ],
+      "floor": 25
+    }
+  },
+  "sites": {
+    "myChat": {
+      "project": "my-vercel-project",
+      "projectId": "prj_YOUR_VERCEL_PROJECT_ID",
+      "url": "https://my-vercel-project.vercel.app",
+      "datasets": [
+        "myChat"
+      ],
+      "og": {
+        "emoji": "🎉",
+        "title": "The Group Chat 🎉",
+        "description": "Who gets the most reactions. Pick a date range, toggle the reactions that count, watch it re-rank."
+      }
+    }
+  }
+}

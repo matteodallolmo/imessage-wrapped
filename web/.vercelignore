@@ -1,0 +1,12 @@
+# Patterns are gitignore-style and match at ANY depth unless anchored with a
+# leading slash. Unanchored "index.html" would also strip dist/index.html and
+# leave the deployment with no entry point.
+/node_modules
+/src
+/public
+/index.html
+/audit.mjs
+/vite.config.ts
+/tsconfig.json
+/tsconfig.tsbuildinfo
+/.env.local

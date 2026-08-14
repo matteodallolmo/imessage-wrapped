@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Sam",
+    "handles": ["+15551234567"]
+  },
+  {
+    "name": "Alex",
+    "handles": ["+15559876543", "alex@example.com"]
+  },
+  {
+    "name": "You",
+    "handles": ["__me__"]
+  }
+]
