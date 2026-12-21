@@ -9,7 +9,12 @@
         1234,
         5678
       ],
-      "floor": 25
+      "floor": 25,
+      "emoji": "🎉",
+      "moty_line": {
+        "match": "Opening words of the winning message",
+        "line": "Optional: a hand-written line shown instead of the reaction count"
+      }
     }
   },
   "sites": {

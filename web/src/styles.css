@@ -777,3 +777,200 @@ table.matrix td.hot {
     width: 42px;
   }
 }
+
+/* ------------------------------------------------------------------ context sheet
+   Bottom sheet on a phone, centred panel on desktop. The sheet scrolls, the
+   page behind it doesn't. */
+
+.hofrow.tappable {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hofrow.tappable:active {
+  background: var(--surface-2);
+}
+
+.hofrow.tappable:focus-visible {
+  outline: 2px solid var(--s1);
+  outline-offset: 2px;
+}
+
+.ctxbackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: ctxfade 160ms ease-out;
+}
+
+.ctxsheet {
+  width: 100%;
+  max-width: 560px;
+  height: 88vh;
+  height: 88dvh;
+  background: var(--surface);
+  border-radius: var(--r) var(--r) 0 0;
+  border: 1px solid var(--ring);
+  display: flex;
+  flex-direction: column;
+  animation: ctxrise 200ms ease-out;
+}
+
+.ctxhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 10px var(--pad);
+  border-bottom: 1px solid var(--grid);
+  font-weight: 600;
+}
+
+.ctxclose {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.ctxclose:active {
+  background: var(--surface-2);
+}
+
+.ctxscroll {
+  flex: 1;
+  overflow-y: auto;
+  /* Prepend compensation is done by hand; the browser's own scroll anchoring
+     (Chrome yes, Safari partly) would apply it a second time. */
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: 4px var(--pad) 24px;
+}
+
+.ctxedge {
+  min-height: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 8px 0;
+}
+
+.ctxrow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ctxstamp {
+  align-self: center;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 14px 0 6px;
+}
+
+.ctxname {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+  margin: 8px 0 3px 4px;
+}
+
+.ctxbubble {
+  max-width: 85%;
+  background: var(--surface-2);
+  border-radius: 18px;
+  padding: 7px 12px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.ctxbubble.target {
+  background: #1d3a5c;
+  box-shadow: 0 0 0 2px var(--s1);
+}
+
+/* Thread view: replies get a thin ring, the chatter between them fades. */
+.ctxbubble.threaded {
+  box-shadow: 0 0 0 1.5px var(--s1);
+}
+.ctxrow.aside {
+  opacity: 0.4;
+}
+
+.ctxquote {
+  font-size: 12px;
+  color: var(--muted);
+  border-left: 2px solid var(--axis);
+  padding-left: 8px;
+  margin: 2px 0 5px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ctxatt {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.ctximg {
+  display: block;
+  object-fit: cover;
+  background: var(--surface);
+  border-radius: 12px;
+  margin: 3px 0;
+}
+
+.ctxreacts {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+  margin: 3px 0 0 10px;
+}
+
+@keyframes ctxfade {
+  from { opacity: 0; }
+}
+
+@keyframes ctxrise {
+  from { transform: translateY(24px); opacity: 0.6; }
+}
+
+@media (min-width: 560px) {
+  .ctxbackdrop {
+    align-items: center;
+  }
+  .ctxsheet {
+    height: 80vh;
+    border-radius: var(--r);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctxbackdrop,
+  .ctxsheet {
+    animation: none;
+  }
+}
+
+/* A thumbnail in the context popup; videos get a play badge. */
+.ctxmedia { position: relative; display: inline-block; line-height: 0; }
+.ctxmedia.video::after {
+  content: "▶"; position: absolute; inset: 0; margin: auto;
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; line-height: 1;
+  background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 16px; padding-left: 3px;
+  box-sizing: border-box;
+}

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -10,7 +11,11 @@ import react from "@vitejs/plugin-react";
  *
  * SITE is set by refresh.sh; a bare `npm run build` uses config.defaultSite.
  */
-const all = JSON.parse(readFileSync("../config.json", "utf8"));
+// Resolved against this file, not the working directory, so the dev server
+// starts the same whether it is launched from web/ or from the repo root.
+const all = JSON.parse(
+  readFileSync(fileURLToPath(new URL("../config.json", import.meta.url)), "utf8"),
+);
 const site = process.env.SITE || all.defaultSite;
 const config = all.sites[site];
 if (!config) throw new Error(`config.json has no site "${site}"`);

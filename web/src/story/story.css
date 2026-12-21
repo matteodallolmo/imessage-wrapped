@@ -1,0 +1,685 @@
+/* ------------------------------------------------------------------ story
+   Full-screen tap-through Wrapped. Each card tints the background with one
+   series hue (--hue, set per card); everything else is the dark tokens. */
+
+.st-root {
+  position: fixed;
+  inset: 0;
+  z-index: 40; /* under the context sheet (50) */
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: st-in 0.25s ease-out;
+}
+
+.st-frame {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  max-width: 480px;
+  overflow: hidden;
+  background:
+    radial-gradient(130% 70% at 15% 0%, color-mix(in srgb, var(--hue) 55%, transparent), transparent 70%),
+    radial-gradient(90% 60% at 100% 100%, color-mix(in srgb, var(--hue) 25%, transparent), transparent 70%),
+    var(--plane);
+  transition: background 0.4s ease;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (min-width: 600px) {
+  .st-frame {
+    height: min(860px, 94vh);
+    border-radius: 22px;
+    box-shadow: 0 0 0 1px var(--ring);
+  }
+}
+
+.st-progress {
+  display: flex;
+  gap: 4px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+}
+.st-seg {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.st-fill {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+}
+.st-fill.done {
+  transform: scaleX(1);
+}
+.st-fill.live {
+  animation-name: st-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes st-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.st-controls {
+  position: absolute;
+  top: calc(18px + env(safe-area-inset-top));
+  right: 6px;
+  z-index: 2;
+  display: flex;
+}
+.st-ctl {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+}
+.st-ctl:focus-visible {
+  outline: 2px solid #fff;
+}
+
+.st-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.st-card {
+  flex: 1;
+  overflow-y: auto;
+  padding: 56px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  animation: st-card 0.35s ease-out;
+}
+/* Centred with auto margins, not justify-content: a card taller than the
+   screen then starts at the top and scrolls, instead of overflowing upward
+   where it can't be reached. */
+.st-card > * {
+  margin-block: auto;
+}
+
+.st-count {
+  text-align: center;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 0 0 calc(12px + env(safe-area-inset-bottom));
+}
+
+@keyframes st-in {
+  from { opacity: 0; }
+}
+@keyframes st-card {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+/* ---- type */
+
+.st-center {
+  text-align: center;
+}
+.st-emoji {
+  font-size: 72px;
+  line-height: 1;
+  margin-bottom: 16px;
+}
+.st-kicker {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+.st-title {
+  margin: 0 0 12px;
+  font-size: 30px;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.st-sub {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.st-big {
+  font-size: 76px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.st-big.sm {
+  font-size: 52px;
+  margin-top: 22px;
+}
+.st-lead {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.st-foot {
+  margin: 22px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.st-youline {
+  margin: 14px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.st-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.st-who .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.st-you {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #fff;
+  color: #000;
+}
+
+/* ---- ranked bars */
+
+.st-bars,
+.st-list,
+.st-sig {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.st-bars li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 4px;
+  padding: 5px 10px;
+  border-radius: 10px;
+}
+.st-bars li.me,
+.st-list li.me,
+.st-sig li.me {
+  background: rgba(255, 255, 255, 0.1);
+}
+.st-val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.st-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.st-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  animation: st-grow 0.7s ease-out;
+  transform-origin: left;
+}
+@keyframes st-grow {
+  from { transform: scaleX(0); }
+}
+
+.st-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.st-list li .st-who {
+  color: var(--ink);
+}
+.st-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.st-sig li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+.st-glyph {
+  font-size: 26px;
+}
+
+/* ---- picker + buttons */
+
+.st-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+.st-pick button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.st-pick button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+.st-pick .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.st-link {
+  margin-top: 16px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.st-btn {
+  margin-top: 20px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 99px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-btn.ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.st-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+/* ---- message of the year */
+
+.st-msg {
+  margin: 6px 0 18px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 2px var(--hue);
+}
+.st-msg img {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.st-msgtext {
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.st-msgmeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+/* ---- ring on the main page */
+
+.st-ringbtn {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.st-ring {
+  display: block;
+  width: 58px;
+  height: 58px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 210deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #feda75);
+  /* The blue outline says "this is a button", seen or not. */
+  box-shadow: 0 0 0 2px var(--plane), 0 0 0 4px var(--s1);
+}
+.st-ringbtn.seen .st-ring {
+  background: var(--axis);
+}
+.st-ring-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 3px solid var(--plane);
+  font-size: 26px;
+}
+.st-ringbtn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.mastrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* Room between the ring's blue outline and the subtitle below it. */
+  margin-bottom: 12px;
+}
+
+/* ---- scope choice, all-time years, recap, thread quote */
+
+.st-scope {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 8px;
+}
+.st-scope button {
+  min-width: 120px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-scope button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+
+.st-years {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-years li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 5px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+/* Count sits right after the year, left-aligned; the bar spans the row below. */
+.st-years .st-val {
+  color: var(--ink);
+}
+
+.st-recap {
+  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.st-recap > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.st-recap dt {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.st-recap dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+  text-align: right;
+}
+.st-recap em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.st-quote {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.st-quote-label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.st-quote-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.st-actions.left {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.st-actions .st-btn {
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-root,
+  .st-card,
+  .st-bar > span {
+    animation: none;
+  }
+  .st-frame {
+    transition: none;
+  }
+}
+
+/* A punchline on its own line under a stat sentence. */
+.st-quip { display: block; margin-top: 6px; }
+
+/* ---- big chats: rank tags and the gap before pinned rows */
+.st-who-rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.st-rank {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.st-bars li.st-gap {
+  display: block;
+  padding: 0 10px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+/* Quote and message blocks that open the chat: whole block is the target. */
+.st-quote.tap,
+.st-msg.tap {
+  display: block;
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.st-quote.tap {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.st-quote.tap:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.st-quote.tap:active,
+.st-msg.tap:active {
+  transform: scale(0.98);
+}
+.st-open {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: #fff;
+  color: #000;
+  font-size: 14px;
+  font-weight: 600;
+}
+.st-msg.tap .st-open {
+  margin-top: 12px;
+}
+
+/* Several tied messages share the card, so each one is smaller. */
+.st-msgs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+.st-msg.sm {
+  margin: 0;
+  padding: 11px 12px;
+}
+.st-msg.sm .st-msgtext {
+  font-size: 16px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.st-msg.sm img {
+  max-height: 110px;
+  margin-bottom: 8px;
+}
+.st-msg.sm .st-msgmeta {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.st-msg.sm .st-open {
+  margin-top: 8px;
+  padding: 5px 11px;
+  font-size: 13px;
+}
+
+/* Lists show everyone and scroll inside the card past this height. */
+.st-scroll {
+  max-height: 44dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.st-scroll::-webkit-scrollbar {
+  display: none;
+}
+.st-scroll.more {
+  /* Long and steep enough that the last visible row is clearly cut off. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 90px), rgba(0, 0, 0, 0.3) calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 90px), rgba(0, 0, 0, 0.3) calc(100% - 36px), transparent);
+}
+
+.st-more {
+  display: block;
+  margin: 2px auto 0;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.st-more.gone {
+  opacity: 0;
+  pointer-events: none;
+}

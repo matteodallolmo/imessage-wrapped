@@ -17,6 +17,8 @@ tsconfig.tsbuildinfo
 # regenerated in ~30 seconds by ./refresh.sh, so there is no reason to put it in
 # git history, where a delete doesn't remove it.
 web/public/data-*.json
+# The full transcript behind the context popup: every message's text.
+web/public/chat-*.json
 web/public/datasets.json
 web/public/media/
 web/public/og.png

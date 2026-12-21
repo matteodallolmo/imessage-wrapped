@@ -268,7 +268,7 @@ function prettyUrl(href: string) {
   }
 }
 
-function Linkified({ text }: { text: string }) {
+export function Linkified({ text }: { text: string }) {
   // split() on a capturing group puts the matches at odd indices — that
   // positional check is the match test, so no stateful .test() on a /g regex.
   const parts = text.split(URL_RE);
@@ -315,7 +315,15 @@ function Thumb({ msg }: { msg: Message }) {
   );
 }
 
-export function HallOfFame({ data, totals }: { data: Data; totals: Totals }) {
+export function HallOfFame({
+  data,
+  totals,
+  onOpen,
+}: {
+  data: Data;
+  totals: Totals;
+  onOpen: (messageIndex: number) => void;
+}) {
   // Text or a thumbnail is enough to earn a slot. Media the export couldn't
   // render (audio, files, unsent) still counts toward every leaderboard total —
   // it just gets skipped here and the next showable message moves up.
@@ -332,7 +340,7 @@ export function HallOfFame({ data, totals }: { data: Data; totals: Totals }) {
       <h2>Hall of Fame</h2>
       <p className="sub">
         The 10 most-reacted messages in this window, with the reactions you've
-        got switched on.
+        got switched on. Tap one to see the chat around it.
       </p>
       {top.length === 0 ? (
         <div className="empty">
@@ -343,7 +351,19 @@ export function HallOfFame({ data, totals }: { data: Data; totals: Totals }) {
           {top.map((m, i) => {
             const msg = data.messages[m.index];
             return (
-              <div className={`hofrow${i === 0 ? " top" : ""}`} key={m.index}>
+              <div
+                className={`hofrow tappable${i === 0 ? " top" : ""}`}
+                key={m.index}
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpen(m.index)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onOpen(m.index);
+                  }
+                }}
+              >
                 <div className="rank">{i + 1}</div>
                 <div>
                   {msg.m ? <Thumb msg={msg} /> : null}

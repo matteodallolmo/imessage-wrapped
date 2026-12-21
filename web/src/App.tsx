@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Data, Dataset, Metric, Range } from "./types";
 import {
   computeTotals,
   dateToDay,
   formatDay,
-  monthlySeries,
   presetRange,
   PRESETS,
   type PresetId,
 } from "./compute";
-import { HallOfFame, Leaderboard, Matrix, Podium, Trend } from "./sections";
+import { HallOfFame, Leaderboard, Podium } from "./sections";
+import { ContextSheet } from "./context";
+import { Story, StoryRing, useStory } from "./story/Story";
 
 // ------------------------------------------------------------------ url state
 
@@ -155,9 +156,24 @@ function Board({
     () => computeTotals(data, range, enabled),
     [data, range, enabled],
   );
-  const series = useMemo(
-    () => monthlySeries(data, enabled, today),
-    [data, enabled, today],
+  // Which Hall of Fame message has its context open, by index into data.messages.
+  // Which message (timeline position) has its context open, and whether as a thread.
+  const [ctx, setCtx] = useState<{ pos: number; thread: boolean } | null>(null);
+  const closeCtx = useCallback(() => setCtx(null), []);
+  const story = useStory(slug);
+  // From the story, the chat opens on top of it; closing it lands you back
+  // on the same card, paused where you left off.
+  const openFromStory = useCallback(
+    (index: number) => setCtx({ pos: data.messages[index].i, thread: false }),
+    [data],
+  );
+  const openThreadFromStory = useCallback(
+    (pos: number) => setCtx({ pos, thread: true }),
+    [],
+  );
+  const openFromHall = useCallback(
+    (index: number) => setCtx({ pos: data.messages[index].i, thread: false }),
+    [data],
   );
 
   const choosePreset = (id: PresetId) => {
@@ -186,7 +202,10 @@ function Board({
       )}
 
       <header className="masthead">
-        <h1>{data.title}</h1>
+        <div className="mastrow">
+          <StoryRing seen={story.seen} emoji={data.emoji} onClick={story.show} />
+          <h1>{data.title}</h1>
+        </div>
         <p>
           All-time reaction leaderboard · {data.events.length.toLocaleString("en-US")}{" "}
           reactions across{" "}
@@ -263,12 +282,29 @@ function Board({
             metric={metric}
             setMetric={setMetric}
           />
-          <HallOfFame data={data} totals={totals} />
-          <Matrix data={data} totals={totals} />
+          <HallOfFame data={data} totals={totals} onOpen={openFromHall} />
         </>
       )}
 
-      <Trend data={data} series={series} from={range.from} to={range.to} />
+      {story.open && (
+        <Story
+          data={data}
+          onClose={story.hide}
+          onOpenMessage={openFromStory}
+          onOpenThread={openThreadFromStory}
+          covered={ctx !== null}
+        />
+      )}
+
+      {ctx !== null && (
+        <ContextSheet
+          key={`${ctx.pos}-${ctx.thread}`}
+          data={data}
+          pos={ctx.pos}
+          thread={ctx.thread}
+          onClose={closeCtx}
+        />
+      )}
 
       <div className="foot">
         {totals.total.toLocaleString("en-US")} reactions in view · data through{" "}

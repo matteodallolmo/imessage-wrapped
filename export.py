@@ -67,6 +67,12 @@ THUMB_PX = 420  # longest edge; ~30 KB per JPEG at quality 62
 THUMB_QUALITY = 62
 
 CHAT_DB = os.path.expanduser("~/Library/Messages/chat.db")
+ATTACH_DIR = os.path.expanduser("~/Library/Messages/Attachments")
+# Messages keeps its own ~750px preview of every photo and video it has drawn, at
+# the same relative path as the original, as Apple .ktx textures that sips can
+# read. They survive when Messages in iCloud offloads the original, so they are
+# the fallback before a photo counts as unavailable.
+PREVIEW_DIR = os.path.expanduser("~/Library/Messages/Caches/Previews/Attachments")
 ADDRESSBOOK_GLOB = os.path.expanduser(
     "~/Library/Application Support/AddressBook/Sources/*/AddressBook-v22.abcddb"
 )
@@ -205,6 +211,22 @@ def probe_size(path):
     return int(dims["pixelWidth"]), int(dims["pixelHeight"])
 
 
+def messages_preview(filename):
+    """Path of Messages' own preview of an attachment, or None if it has none."""
+    src = os.path.expanduser(filename or "")
+    if not src.startswith(ATTACH_DIR + os.sep):
+        return None
+    folder = os.path.dirname(PREVIEW_DIR + src[len(ATTACH_DIR):])
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return None
+    for n in names:
+        if n.endswith("-preview.ktx"):
+            return os.path.join(folder, n)
+    return None
+
+
 def make_thumb(src, mime, dest):
     """
     Downscale one attachment to a JPEG at `dest`. Images go through sips (which
@@ -262,17 +284,28 @@ def build_thumbs(attachments, stats):
             continue
         chosen = None
         for aguid, filename, mime in renderable:
-            src = os.path.expanduser(filename or "")
-            if not src or not os.path.exists(src):
-                continue
             name = thumb_name(aguid)
             dest = os.path.join(CACHE_DIR, name)
+            # The cache is checked before the original, not after: with Messages
+            # in iCloud, macOS offloads old attachments from disk, and a thumbnail
+            # made back when the photo was local is still perfectly good.
+            src = os.path.expanduser(filename or "")
+            preview = None
             if os.path.exists(dest) and os.path.getsize(dest) > 0:
                 stats["reused"] += 1
-            elif make_thumb(src, mime, dest):
-                stats["made"] += 1
+            elif src and os.path.exists(src):
+                if make_thumb(src, mime, dest):
+                    stats["made"] += 1
+                else:
+                    stats["failed"] += 1
+                    if os.path.exists(dest):
+                        os.remove(dest)
+                    continue
+            elif (preview := messages_preview(filename)) and make_thumb(preview, "image/ktx", dest):
+                # A video's preview is already a still, so it skips ffmpeg.
+                stats["from_preview"] += 1
             else:
-                stats["failed"] += 1
+                stats["offloaded"] += 1
                 if os.path.exists(dest):
                     os.remove(dest)
                 continue
@@ -474,6 +507,110 @@ def people_for(registry, counts, floor):
     return out
 
 
+# ---------------------------------------------------------------- timeline
+
+
+def build_timeline(timeline, tl_index, pid_of):
+    """
+    The whole chat as compact parallel arrays, aligned by position:
+
+      base  unix seconds of the first message
+      a     author person id, or -1 for anyone not on the leaderboard (below
+            the floor, or a handle that no longer resolves). -1 still counts as
+            *someone* — they break an "is anyone there" run like anyone else.
+      dt    seconds since the previous message (delta-encoded; ~35k ints)
+      rep   [reply position, original position] for every swipe-reply whose
+            original is in this chat
+
+    No text — that lives in the transcript file, which only loads on demand.
+    """
+    a, dt, prev = [], [], None
+    base = None
+    for r in timeline:
+        ts = apple_ts(r["date"])
+        t = int(ts) if ts is not None else (prev if prev is not None else 0)
+        if base is None:
+            base = t
+            prev = t
+        pid = pid_of(r)
+        a.append(-1 if pid is None else pid)
+        dt.append(max(0, t - prev))
+        prev = t
+    replies = []
+    for i, r in enumerate(timeline):
+        tog = r["tog"]
+        j = tl_index.get(tog) if tog else None
+        if j is not None and j != i:
+            replies.append([i, j])
+    return {"base": base, "a": a, "dt": dt, "rep": replies}
+
+
+ATTACHMENT_CODE = (
+    # (test on mime/sticker, code) — first match wins
+    (lambda mime, sticker: sticker, "s"),
+    (lambda mime, sticker: mime == "image/gif", "g"),
+    (lambda mime, sticker: mime.startswith("image/"), "p"),
+    (lambda mime, sticker: mime.startswith("video/"), "v"),
+    (lambda mime, sticker: mime.startswith("audio/"), "a"),
+    (lambda mime, sticker: bool(mime), "f"),
+)
+
+
+def write_transcript(conn, slug, chat_ids, timeline, tl_index, thumbs):
+    """
+    chat-<slug>.json: the text of every message, aligned with the timeline, for
+    the context popup. Kept out of data-<slug>.json so first paint doesn't wait
+    on ~2 MB of text; the app fetches it the first time someone taps a message.
+
+      t  text (None for a bare attachment, an unsent message, or nothing)
+      x  attachment code: p photo, g gif, v video, s sticker, a audio, f file,
+         u unsent; None for plain text. A captioned photo has both t and x.
+      m  [[position, thumbnail file, width, height, is_video], ...] for every
+         message with a thumbnail, sorted by position
+    """
+    placeholders = ",".join("?" * len(chat_ids))
+    kinds = {}
+    for guid, mime, sticker in conn.execute(
+        f"""
+        select m.guid, a.mime_type, a.is_sticker
+        from chat_message_join j
+        join message m on m.ROWID = j.message_id
+        join message_attachment_join maj on maj.message_id = m.ROWID
+        join attachment a on a.ROWID = maj.attachment_id
+        where j.chat_id in ({placeholders}) and m.associated_message_type = 0
+        order by maj.ROWID
+        """,
+        chat_ids,
+    ):
+        if guid in kinds:
+            continue
+        code = next((c for test, c in ATTACHMENT_CODE if test(mime or "", sticker)), None)
+        if code:
+            kinds[guid] = code
+
+    texts, codes = [], []
+    for r in timeline:
+        if r["date_retracted"]:
+            texts.append(None)
+            codes.append("u")
+            continue
+        text = decode_text(r["attributedBody"], r["text"])
+        if text and len(text) > 1000:
+            text = text[:999].rstrip() + "…"
+        texts.append(text)
+        codes.append(kinds.get(r["guid"]))
+
+    path = os.path.join(PUBLIC_DIR, f"chat-{slug}.json")
+    with open(path, "w") as f:
+        media = sorted(
+            [tl_index[g], t["f"], t["w"], t["h"], int(t["v"])]
+            for g, t in thumbs.items()
+        )
+        json.dump({"t": texts, "x": codes, "m": media}, f, ensure_ascii=False, separators=(",", ":"))
+    log(f"[{slug}] wrote chat-{slug}.json — {os.path.getsize(path) / 1e6:.1f} MB, "
+        f"{len(texts)} messages, {sum(1 for t in texts if t)} with text")
+
+
 # ---------------------------------------------------------------- main
 
 
@@ -497,13 +634,14 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
         select m.ROWID, m.guid, m.text, m.attributedBody, m.date, m.is_from_me,
                m.associated_message_type as amt, m.associated_message_guid as agid,
                m.associated_message_emoji as emoji, m.cache_has_attachments as att,
-               m.date_retracted, coalesce(h.id, '{UNKNOWN}') as handle
+               m.date_retracted, m.thread_originator_guid as tog,
+               coalesce(h.id, '{UNKNOWN}') as handle
         from chat_message_join j
         join message m on m.ROWID = j.message_id
         left join handle h on h.ROWID = m.handle_id
         where j.chat_id in ({placeholders})
         group by m.ROWID
-        order by m.date
+        order by m.date, m.ROWID
         """,
         chat_ids,
     ).fetchall()
@@ -526,6 +664,12 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
             by_guid[r["guid"]] = r
 
     day_zero = datetime.fromtimestamp(first_ts, timezone.utc).date()
+
+    # Every real message in chat order. The streak and story stats walk this
+    # sequence, and the context popup indexes into it; `messages` below holds
+    # only the reacted subset, each pointing back here via "i".
+    timeline = [r for r in rows if r["amt"] == 0]
+    tl_index = {r["guid"]: i for i, r in enumerate(timeline)}
 
     def day_index(ts):
         return (datetime.fromtimestamp(ts, timezone.utc).date() - day_zero).days
@@ -588,33 +732,33 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
     decode_fail = 0
     attach_kinds = {}
     attachments = defaultdict(list)
-    if reacted_guids:
-        q = ",".join("?" * len(reacted_guids))
-        arows = conn.execute(
-            f"""
-            select m.guid, a.mime_type, a.guid as aguid, a.filename
-            from message m
-            join message_attachment_join maj on maj.message_id = m.ROWID
-            join attachment a on a.ROWID = maj.attachment_id
-            where m.guid in ({q})
-            order by maj.ROWID
-            """,
-            list(reacted_guids),
-        ).fetchall()
-        for g, mime, aguid, filename in arows:
-            attach_kinds.setdefault(g, mime or "")
-            attachments[g].append((aguid, filename, mime or ""))
+    # Every message's attachments, not only the reacted ones: the context popup
+    # shows any photo in the chat, so they all get a thumbnail.
+    for g, mime, aguid, filename in conn.execute(
+        f"""
+        select m.guid, a.mime_type, a.guid as aguid, a.filename
+        from chat_message_join j
+        join message m on m.ROWID = j.message_id
+        join message_attachment_join maj on maj.message_id = m.ROWID
+        join attachment a on a.ROWID = maj.attachment_id
+        where j.chat_id in ({placeholders}) and m.associated_message_type = 0
+        order by maj.ROWID
+        """,
+        chat_ids,
+    ):
+        if g not in by_guid:
+            continue
+        attach_kinds.setdefault(g, mime or "")
+        attachments[g].append((aguid, filename, mime or ""))
 
-    # Thumbnails only for media that has no text of its own — a captioned
-    # photo already has something to show in the Hall of Fame.
-    needs_thumb = {
-        g: items for g, items in attachments.items()
-        if not by_guid[g]["date_retracted"]
-        and not decode_text(by_guid[g]["attributedBody"], by_guid[g]["text"])
-    }
-    thumbs = build_thumbs(needs_thumb, thumb_stats)
+    thumbs = build_thumbs(
+        {g: items for g, items in attachments.items() if not by_guid[g]["date_retracted"]},
+        thumb_stats,
+    )
 
-    for guid in reacted_guids:
+    # Chat order, not set order: iterating the set made every export reshuffle
+    # the file (and every event's message index) even when nothing had changed.
+    for guid in sorted(reacted_guids, key=tl_index.__getitem__):
         r = by_guid[guid]
         ts = apple_ts(r["date"])
         text = decode_text(r["attributedBody"], r["text"])
@@ -644,8 +788,11 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
             "d": day_index(ts),
             "t": text,
             "x": att,
+            "i": tl_index[guid],
         }
-        thumb = thumbs.get(guid)
+        # Only media with no text of its own — a captioned photo already has
+        # something to show in the Hall of Fame.
+        thumb = thumbs.get(guid) if not text else None
         if thumb:
             entry["m"] = thumb["f"]
             entry["mw"] = thumb["w"]
@@ -695,6 +842,10 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
         "generated_at": int(datetime.now(timezone.utc).timestamp()),
         "slug": slug,
         "title": cfg["title"],
+        "emoji": cfg.get("emoji", ""),
+        # A hand-written line for the message of the year, shown only while the
+        # message it was written for (matched by its opening text) still wins.
+        "moty_line": cfg.get("moty_line"),
         "day_zero": day_zero.isoformat(),
         "last_day": max(e[0] for e in events) if events else 0,
         "people": [{"id": p["id"], "name": p["name"]} for p in included],
@@ -702,7 +853,10 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
         "messages": messages,
         "events": events,
         "counts": counts,
+        "timeline": build_timeline(timeline, tl_index, pid_of),
     }
+
+    write_transcript(conn, slug, chat_ids, timeline, tl_index, thumbs)
 
     out_path = os.path.join(PUBLIC_DIR, f"data-{slug}.json")
     os.makedirs(PUBLIC_DIR, exist_ok=True)
@@ -723,7 +877,7 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
     log(f"[{slug}] received: " + ", ".join(
         f"{name.get(pid, pid)}={n}" for pid, n in sorted(recv.items(), key=lambda x: -x[1])
     ))
-    return payload, {m["m"] for m in messages if m.get("m")}
+    return payload, {t["f"] for t in thumbs.values()}
 
 
 def main():
@@ -751,8 +905,10 @@ def main():
                 "reactions": len(payload["events"]),
             })
 
-        log(f"thumbnails: {thumb_stats['made']} new, {thumb_stats['reused']} cached, "
-            f"{thumb_stats['failed']} failed")
+        log(f"thumbnails: {thumb_stats['made']} new from originals, "
+            f"{thumb_stats['from_preview']} new from Messages previews, "
+            f"{thumb_stats['reused']} cached, {thumb_stats['failed']} failed, "
+            f"{thumb_stats['offloaded']} offloaded to iCloud with no copy anywhere")
         publish_thumbs(keep)
 
         # Datasets the site ships, in switcher order. Always written, even for a
@@ -764,8 +920,10 @@ def main():
         # one. "data.json" is the pre-multi-chat filename and is never written
         # again, but a working copy from before the rename would still ship.
         for f in os.listdir(PUBLIC_DIR):
-            stale = f == "data.json" or (
-                f.startswith("data-") and f.endswith(".json") and f[5:-5] not in slugs
+            stale = f == "data.json" or any(
+                f.startswith(prefix) and f.endswith(".json")
+                and f[len(prefix):-5] not in slugs
+                for prefix in ("data-", "chat-")
             )
             if stale:
                 os.remove(os.path.join(PUBLIC_DIR, f))
