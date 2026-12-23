@@ -171,6 +171,10 @@ function Board({
     (pos: number) => setCtx({ pos, thread: true }),
     [],
   );
+  const openAtFromStory = useCallback(
+    (pos: number) => setCtx({ pos, thread: false }),
+    [],
+  );
   const openFromHall = useCallback(
     (index: number) => setCtx({ pos: data.messages[index].i, thread: false }),
     [data],
@@ -292,6 +296,7 @@ function Board({
           onClose={story.hide}
           onOpenMessage={openFromStory}
           onOpenThread={openThreadFromStory}
+          onOpenAt={openAtFromStory}
           covered={ctx !== null}
         />
       )}

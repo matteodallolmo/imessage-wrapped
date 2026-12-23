@@ -14,6 +14,31 @@
       "moty_line": {
         "match": "Opening words of the winning message",
         "line": "Optional: a hand-written line shown instead of the reaction count"
+      },
+      "extras": {
+        "nicknames": {
+          "Alice": [
+            "ali",
+            "al"
+          ]
+        },
+        "songs": [
+          {
+            "id": 1234567890,
+            "by": "Alice"
+          }
+        ],
+        "quiz": [
+          "Opening words of a message worth guessing"
+        ],
+        "obit": {
+          "term": "karaoke",
+          "title": "RIP Karaoke"
+        },
+        "silence_line": {
+          "match": "Opening words of the message that broke it",
+          "line": "Optional: a closing line"
+        }
       }
     }
   },

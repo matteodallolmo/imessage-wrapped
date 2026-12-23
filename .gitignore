@@ -22,6 +22,8 @@ web/public/chat-*.json
 web/public/datasets.json
 web/public/media/
 web/public/og.png
+# Per-site copies of the above, for previewing side by side.
+web/.preview/
 .thumbcache/
 
 # people.json maps real phone numbers and email addresses to names. It IS

@@ -68,6 +68,38 @@ export type Data = {
   events: Event[];
   counts: Record<string, [number, number][]>;
   timeline: Timeline;
+  extras?: Extras;
+};
+
+export type Song = {
+  title: string;
+  artist: string;
+  src: string; // 30-second preview
+  url: string; // store page
+  by: number; // who sent it in the chat
+};
+
+/** Facts that depend on this span of the chat. */
+export type ExtrasScope = {
+  /** [person, messages by others naming them, who names them most, how often], desc */
+  named: [number, number, number, number][];
+  /** Whoever asks the whole chat things most, and the asks nobody answered within an hour. */
+  asks: { pid: number; asked: number; ignored: { i: number; t: string; wait: number }[] } | null;
+};
+
+/** Story facts worked out from message text at export time (export.py build_extras). */
+export type Extras = {
+  year: ExtrasScope;
+  all: ExtrasScope;
+  songs: Song[];
+  quiz: { i: number; a: number; t: string }[]; // i: timeline position
+  week: number[]; // messages per weekday, Monday first
+  silence?: { from: number; to: number; i: number; a: number | null; t: string; line: string | null };
+  obit?: {
+    title: string;
+    months: number[];
+    last: { i: number; at: number; a: number | null; t: string }[];
+  };
 };
 
 export type Metric = "received" | "rate" | "given";

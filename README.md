@@ -1,6 +1,7 @@
 # IMessage Wrapped
 
-A reaction leaderboard for an iMessage group chat, as a static site.
+A reaction leaderboard and a Wrapped-style story for an iMessage group chat, as
+a static site.
 
 <img width="488" height="689" alt="Screenshot 2026-08-14 alle 1 15 59 PM" src="https://github.com/user-attachments/assets/bdef1305-675f-4fd1-898c-0991d00c4e23" />
 
@@ -11,7 +12,47 @@ toggling a reaction kind recomputes instantly with no server involved.
 **Sections:** podium · leaderboard (total received / per-100-messages / given,
 each row expanding to a per-reaction breakdown) · a hall of fame of the
 most-reacted messages, photos and videos included · a who-reacts-to-whom matrix
-· a monthly trend.
+· a monthly trend. Tapping a message opens the chat around it.
+
+## The story
+
+The ring around the chat's icon opens a full-screen story: tap the sides to move,
+hold to pause. Cards stay up for 9 seconds (`CARD_MS` in `web/src/story/Story.tsx`;
+a card can set its own `ms`), and a chat older than this year can also be played
+as all time.
+
+A card only appears when the chat has the data for it. Besides the reaction
+cards, some are worked out from message text at export time (`build_extras` in
+`export.py`):
+
+| Card | Shows |
+|---|---|
+| Rent free | Whose name comes up most in everyone else's messages |
+| Left on read | Whoever asks the whole chat things most, and every ask that got no reply within an hour |
+| Weekend chat | Messages by weekday, if Friday and Saturday carry the week |
+| The silence | The year's longest gap, if it's 5 days or more, and what ended it |
+| In memoriam | A word the chat stopped using |
+| Who said it? | A five-question quiz, drawn at random from messages you pick |
+
+The wording and picks for a chat go under its `extras` in `config.json`. All of
+it is optional:
+
+| Key | What it does |
+|---|---|
+| `nicknames` | Other names that count as a person for Rent free, keyed by their name in `people.json` |
+| `songs` | Background music: Apple Music track ids and who sent each one |
+| `quiz` | Opening words of messages for the quiz, from any year. Needs at least 5 |
+| `obit` | The word for In memoriam, and the card's title |
+| `silence_line` | A closing line for The silence, shown only while `match` still fits the message that broke it |
+
+A song's id is the number after `?i=` in its Apple Music link, or at the end of a
+`/song/` link. The export looks ids up with Apple and stores links to the
+30-second previews, so the site streams them from Apple. Songs shuffle on every
+opening, and browsers hold sound until the first tap. The export log warns about
+any song or quiz message it couldn't find.
+
+The recap year is set in two places that have to match: `STORY_YEAR` in
+`export.py` and `YEAR` in `web/src/story/stats.ts`.
 
 ## Your chat data never enters this repo
 
@@ -19,6 +60,9 @@ Message text, photo thumbnails, `people.json`, `aliases.json` and `config.json`
 are all gitignored. They're derived from `chat.db` and rebuilt in about 30
 seconds, so there's nothing to gain by committing them — and git history doesn't
 forget. Only code is tracked.
+
+The deployed site is different: it includes the text of every message, for the
+chat popup, and anyone with the link can open it.
 
 ## Setup
 
@@ -79,16 +123,25 @@ would otherwise show them each other's photos and messages.
 `config.json` is the single source for datasets, Vercel ids and the Open Graph
 block. `export.py`, `refresh.sh` and `web/vite.config.ts` all read it.
 
+To work on two sites side by side, give each its own data folder with
+`PUBLIC_DIR`, which both the exporter and Vite read:
+
+```sh
+PUBLIC_DIR="$PWD/web/.preview/<site>" ./.venv/bin/python export.py <site>
+(cd web && SITE=<site> PUBLIC_DIR=.preview/<site> npx vite --port 5174)
+```
+
 ## Layout
 
 | Path | What it is |
 |---|---|
 | `config.json` | Chats, sites, Vercel ids, OG block. **Gitignored** — see `config.example.json` |
-| `export.py` | Reads `chat.db` read-only; writes `web/public/data-<slug>.json`, `datasets.json`, `media/` |
+| `export.py` | Reads `chat.db` read-only; writes `web/public/data-<slug>.json`, `chat-<slug>.json`, `datasets.json`, `media/` |
 | `people.json` | Handle → person registry. **Hand-edit the names here.** Gitignored — see `people.example.json` |
 | `aliases.json` | Handles that are the same human, for first generation only. Gitignored |
 | `.thumbcache/` | Every thumbnail ever converted, keyed by attachment GUID. Never deployed |
 | `web/` | Vite + React app |
+| `web/src/story/` | The story: cards, quiz, music |
 | `web/audit.mjs` | Mobile audit: overflow, tap targets, filter math. `node audit.mjs <outdir>` |
 | `web/make-og.mjs` | Renders `web/public/og.png`, the link-preview image, for one site |
 | `refresh.sh` | export → og image → build → deploy |

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { loadTranscript } from "../context";
-import type { Data } from "../types";
+import type { Data, ExtrasScope } from "../types";
 import { colorOf } from "../sections";
+import { hasIgnored, obitCard, quizCard, silenceCard, weekendCard } from "./extras";
 import { startsInYear, storyStats, YEAR, type Row, type Scope, type StoryStats } from "./stats";
 
 /** Everything a card needs to draw itself. */
@@ -17,6 +18,8 @@ export type CardCtx = {
   close: () => void;
   openMessage: (index: number) => void;
   openThread: (pos: number) => void;
+  /** Opens the chat at a timeline position. */
+  openAt: (pos: number) => void;
 };
 
 export type Card = {
@@ -25,6 +28,8 @@ export type Card = {
   hue: number;
   /** Waits for a tap instead of auto-advancing (choices, the last card). */
   hold?: boolean;
+  /** Time on screen, when it needs longer than the usual. */
+  ms?: number;
   /** Only shown once the viewer has said who they are. */
   needsMe?: boolean;
   render: (c: CardCtx) => ReactNode;
@@ -142,6 +147,7 @@ const lastOf = <T,>(xs: T[]) => xs[xs.length - 1];
 
 export function buildCards(data: Data, scope: Scope): Card[] {
   const s = storyStats(data, scope);
+  const x = data.extras;
   const all = scope === "all";
   // A chat that began this year has no "all time" to offer.
   const oneYear = startsInYear(data);
@@ -488,6 +494,25 @@ export function buildCards(data: Data, scope: Scope): Card[] {
   };
   const kept = cards.filter((c) => has[c.id] ?? true);
 
+  // Cards from the exporter's text facts, each slotted after a neighbour that
+  // may itself have been skipped, in which case it goes before the recap.
+  const slot = (card: Card | null, after?: string) => {
+    if (!card) return;
+    const k = after ? kept.findIndex((c) => c.id === after) : -1;
+    const recap = kept.findIndex((c) => c.id === "recap");
+    kept.splice(k >= 0 ? k + 1 : recap, 0, card);
+  };
+  if (x) {
+    slot(rentFreeCard(x[all ? "all" : "year"]), "rate");
+    slot(leftOnReadCard(x[all ? "all" : "year"]), "ratioed");
+    if (!all) {
+      slot(weekendCard(x), "volume");
+      slot(silenceCard(x), "ghost");
+      slot(obitCard(x), "cold");
+    }
+    slot(quizCard(data, x));
+  }
+
   // Message of the year is always the finale.
   if (s.moty) {
     const m = s.moty;
@@ -577,6 +602,60 @@ function MotyMessage({
       <span className="st-open">See it in the chat ›</span>
     </button>
   );
+}
+
+// ------------------------------------------------------------------ from message text
+
+function rentFreeCard(x: ExtrasScope): Card | null {
+  const [top] = x.named;
+  if (!top || top[1] < 10) return null;
+  const [pid, count, fan, times] = top;
+  return {
+    id: "rentfree",
+    hue: 7,
+    render: (c) => (
+      <div>
+        <p className="st-kicker">Rent free</p>
+        <h2 className="st-title">
+          {c.name(pid)} came up in {fmtN(count)} messages
+        </h2>
+        <p className="st-sub">
+          {c.name(fan)} is responsible for {fmtN(times)} of them.
+        </p>
+        <Bars rows={x.named.map(([p, n]) => ({ pid: p, value: n }))} c={c} />
+        <p className="st-foot">Messages by everyone else that say their name or nickname.</p>
+      </div>
+    ),
+  };
+}
+
+function leftOnReadCard(x: ExtrasScope): Card | null {
+  const q = x.asks;
+  if (!q || !hasIgnored(q)) return null;
+  const worst = [...q.ignored].sort((a, b) => b.wait - a.wait);
+  return {
+    id: "leftonread",
+    ms: 15000,
+    hue: 5,
+    render: (c) => (
+      <div>
+        <p className="st-kicker">Left on read</p>
+        <h2 className="st-title">
+          {c.name(q.pid)} asked the chat something {q.asked} times. {q.ignored.length} times, not one
+          person replied.
+        </h2>
+        <p className="st-sub">Not within the hour, anyway. All {q.ignored.length}:</p>
+        <ScrollList className="st-list">
+          {worst.map((m) => (
+            <li key={m.i}>
+              <span className="st-said">“{m.t}”</span>
+              <span>{fmtSpan(m.wait)} of nothing</span>
+            </li>
+          ))}
+        </ScrollList>
+      </div>
+    ),
+  };
 }
 
 // ------------------------------------------------------------------ thread

@@ -18,6 +18,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import glob
 from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
@@ -52,7 +53,8 @@ DATASETS = _CONFIG["datasets"]
 SITES = _CONFIG["sites"]
 
 PEOPLE_PATH = os.path.join(HERE, "people.json")
-PUBLIC_DIR = os.path.join(HERE, "web", "public")
+# Overridable so a local preview can be exported without touching web/public.
+PUBLIC_DIR = os.environ.get("PUBLIC_DIR") or os.path.join(HERE, "web", "public")
 
 # Thumbnails for reacted photos/videos, so the Hall of Fame can show them
 # instead of a "📎 Photo" placeholder. Originals are never copied — only these
@@ -611,6 +613,141 @@ def write_transcript(conn, slug, chat_ids, timeline, tl_index, thumbs):
         f"{len(texts)} messages, {sum(1 for t in texts if t)} with text")
 
 
+# ---------------------------------------------------------------- extras
+
+# The recap's year. Keep in step with YEAR in web/src/story/stats.ts.
+STORY_YEAR = 2026
+# "Anyone…", "where y'all at", "what y'all up to": asking the whole chat.
+ASK_RE = re.compile(
+    r"^\W*(?:what|where|who).{0,8}(?:y[’']?all|everyone|everybody)\b.*\b(?:at|up to|doing)\b"
+    r"|^\W*anyone\b",
+    re.I,
+)
+NO_REPLY_S = 3600
+
+
+def fetch_songs(songs, pid_by_name):
+    """Titles, 30-second previews and store links for the story's songs, from
+    Apple's public lookup. The story just plays silently if this fails."""
+    if not songs:
+        return []
+    url = "https://itunes.apple.com/lookup?id=" + ",".join(str(x["id"]) for x in songs)
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            found = {x.get("trackId"): x for x in json.load(r)["results"]}
+    except (OSError, ValueError) as e:
+        log(f"WARNING: no songs, Apple lookup failed: {e}")
+        return []
+    out = []
+    for x in songs:
+        hit = found.get(x["id"])
+        if not hit or not hit.get("previewUrl") or x["by"] not in pid_by_name:
+            log(f"WARNING: skipped song {x['id']} sent by {x['by']}")
+            continue
+        out.append({
+            "title": hit["trackName"], "artist": hit["artistName"],
+            "src": hit["previewUrl"], "url": hit["trackViewUrl"],
+            "by": pid_by_name[x["by"]],
+        })
+    return out
+
+
+def build_extras(cfg, timeline, pid_of, people):
+    """Facts for the story that need message text: who gets talked about, who
+    asks and gets no reply, and so on. Chat-specific wording lives in config."""
+    ex = cfg.get("extras") or {}
+    n = len(timeline)
+    who = [pid_of(r) for r in timeline]
+    when = [apple_ts(r["date"]) for r in timeline]
+    local = [datetime.fromtimestamp(t) for t in when]
+    text = [
+        None if r["date_retracted"] else decode_text(r["attributedBody"], r["text"])
+        for r in timeline
+    ]
+    year = [i for i in range(n) if local[i].year == STORY_YEAR]
+    pid_by_name = {p["name"]: p["id"] for p in people}
+
+    name_res = {}
+    for p in people:
+        names = [p["name"], *ex.get("nicknames", {}).get(p["name"], [])]
+        # Not after a digit: "10 miles" isn't about anybody.
+        name_res[p["id"]] = re.compile(
+            r"(?<!\d )\b(?:" + "|".join(map(re.escape, names)) + r")(?:[’']?s)?\b", re.I)
+
+    def scoped(idx):
+        named = {pid: defaultdict(int) for pid in name_res}
+        asked = defaultdict(int)
+        ignored = defaultdict(list)
+        for i in idx:
+            if not text[i] or who[i] is None:
+                continue
+            for pid, rx in name_res.items():
+                if pid != who[i] and rx.search(text[i]):
+                    named[pid][who[i]] += 1
+            if ASK_RE.search(text[i]):
+                asked[who[i]] += 1
+                j = i + 1
+                while j < n and who[j] == who[i]:
+                    j += 1
+                if j < n and when[j] - when[i] > NO_REPLY_S:
+                    ignored[who[i]].append(
+                        {"i": i, "t": text[i][:120], "wait": int(when[j] - when[i])})
+        rows = []
+        for pid, by in named.items():
+            top = max(by.items(), key=lambda kv: kv[1], default=(pid, 0))
+            rows.append([pid, sum(by.values()), top[0], top[1]])
+        rows.sort(key=lambda r: -r[1])
+        asker = max(asked, key=asked.get, default=None)
+        return {
+            "named": rows,
+            "asks": None if asker is None else {
+                "pid": asker, "asked": asked[asker], "ignored": ignored[asker]},
+        }
+
+    out = {
+        "year": scoped(year),
+        "all": scoped(range(n)),
+        "songs": fetch_songs(ex.get("songs"), pid_by_name),
+        "quiz": [],
+    }
+
+    week = [0] * 7  # Monday first
+    for i in year:
+        week[local[i].weekday()] += 1
+    out["week"] = week
+
+    gaps = [i for i in year if i and local[i - 1].year == STORY_YEAR]
+    if gaps:
+        i = max(gaps, key=lambda i: when[i] - when[i - 1])
+        line = ex.get("silence_line")
+        out["silence"] = {
+            "from": int(when[i - 1]), "to": int(when[i]), "i": i, "a": who[i],
+            "t": (text[i] or "")[:200],
+            "line": line["line"] if line and (text[i] or "").startswith(line["match"]) else None,
+        }
+
+    obit = ex.get("obit")
+    if obit:
+        rx = re.compile(r"\b" + re.escape(obit["term"]) + r"\b", re.I)
+        hits = [i for i in year if text[i] and rx.search(text[i])]
+        months = [0] * 12
+        for i in hits:
+            months[local[i].month - 1] += 1
+        out["obit"] = {"title": obit["title"], "months": months,
+                       "last": [{"i": i, "at": int(when[i]), "a": who[i], "t": text[i][:140]}
+                                for i in hits[-3:]]}
+
+    # Picked by hand in config, by opening text; any message, reacted to or not.
+    for start in ex.get("quiz", []):
+        # This year's first, so a repeated phrase resolves to the recent one.
+        i = next((i for i in [*year, *range(n)] if text[i] and text[i].startswith(start)), None)
+        if i is None or who[i] is None:
+            log(f"WARNING: quiz message not found: {start[:30]!r}")
+        else:
+            out["quiz"].append({"i": i, "a": who[i], "t": text[i][:280]})
+    return out
+
+
 # ---------------------------------------------------------------- main
 
 
@@ -854,6 +991,7 @@ def export_dataset(conn, registry, slug, cfg, thumb_stats):
         "events": events,
         "counts": counts,
         "timeline": build_timeline(timeline, tl_index, pid_of),
+        "extras": build_extras(cfg, timeline, pid_of, included),
     }
 
     write_transcript(conn, slug, chat_ids, timeline, tl_index, thumbs)

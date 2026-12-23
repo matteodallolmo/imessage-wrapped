@@ -683,3 +683,88 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* Columns by weekday or month. */
+.st-cols {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 22px 0 6px;
+}
+.st-cols > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.st-col {
+  width: 100%;
+  border-radius: 5px 5px 0 0;
+  background: rgba(255, 255, 255, 0.2);
+}
+.st-cols .hot {
+  color: #fff;
+  font-weight: 600;
+}
+.st-cols .hot .st-col {
+  background: var(--hue);
+}
+.st-colval {
+  font-variant-numeric: tabular-nums;
+}
+
+.st-said {
+  color: var(--ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.st-pick.quiz button:disabled {
+  cursor: default;
+}
+.st-pick.quiz .right {
+  background: #1f7a3d;
+  border-color: #1f7a3d;
+  color: #fff;
+}
+.st-pick.quiz .wrong {
+  background: #8f2f2f;
+  border-color: #8f2f2f;
+  color: #fff;
+}
+.st-pick.quiz .dim {
+  opacity: 0.4;
+}
+
+.st-song {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto 4px;
+  padding: 6px 20px;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.st-song span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Small phones: shorter lists, so the card around them still fits. */
+@media (max-height: 720px) {
+  .st-scroll {
+    max-height: 27dvh;
+  }
+  .st-card {
+    padding-bottom: 8px;
+  }
+}

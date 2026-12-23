@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Data } from "../types";
+import type { Data, Song } from "../types";
 import { buildCards, type CardCtx } from "./cards";
 import { startsInYear, YEAR, type Scope } from "./stats";
+import { SpeakerIcon, useSongs } from "./music";
 import "./story.css";
 
 /** How long each card stays up before advancing on its own. */
-export const CARD_MS = 7500;
+export const CARD_MS = 9000;
+const NO_SONGS: Song[] = [];
 /** Press longer than this and it's a hold (pause), not a tap. */
 const HOLD_MS = 220;
 
@@ -83,6 +85,7 @@ export function Story({
   onClose,
   onOpenMessage,
   onOpenThread,
+  onOpenAt,
   covered = false,
 }: {
   data: Data;
@@ -90,6 +93,8 @@ export function Story({
   onOpenMessage: (index: number) => void;
   /** Opens the swipe-reply thread under a timeline position. */
   onOpenThread: (pos: number) => void;
+  /** Opens the chat at a timeline position. */
+  onOpenAt: (pos: number) => void;
   /** The chat is open on top: hold the card and leave the keys to it. */
   covered?: boolean;
 }) {
@@ -106,6 +111,9 @@ export function Story({
     const n = v === null ? NaN : Number(v);
     return data.people.some((p) => p.id === n) ? n : null;
   });
+
+  const songs = data.extras?.songs ?? NO_SONGS;
+  const { song, muted, toggleMute } = useSongs(data.slug, songs, stopped);
 
   const built = useMemo(() => buildCards(data, scope), [data, scope]);
   const cards = useMemo(
@@ -209,6 +217,7 @@ export function Story({
     close: onClose,
     openMessage: onOpenMessage,
     openThread: onOpenThread,
+    openAt: onOpenAt,
   };
 
   const paused = held || stopped || covered || !!card.hold;
@@ -231,7 +240,7 @@ export function Story({
                   key={run}
                   className={`st-fill${c.hold ? " done" : " live"}`}
                   style={{
-                    animationDuration: `${CARD_MS}ms`,
+                    animationDuration: `${c.ms ?? CARD_MS}ms`,
                     animationPlayState: paused ? "paused" : "running",
                   }}
                   onAnimationEnd={() => {
@@ -243,6 +252,11 @@ export function Story({
           ))}
         </div>
         <div className="st-controls">
+          {song && (
+            <button className="st-ctl" onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
+              <SpeakerIcon muted={muted} />
+            </button>
+          )}
           {!card.hold && (
             <button
               className="st-ctl"
@@ -269,6 +283,14 @@ export function Story({
             {card.render(ctx)}
           </div>
         </div>
+        {song && !muted && (
+          <a className="st-song" href={song.url} target="_blank" rel="noreferrer">
+            <span>
+              ♪ {song.title.replace(/ \((?:from|feat|Original|Stereo).*$/, "")} · {song.artist}
+            </span>
+            <span>sent by {ctx.name(song.by)}</span>
+          </a>
+        )}
         <div className="st-count" aria-live="polite">
           {i + 1} / {cards.length}
           {(held || stopped) && !card.hold ? " · paused" : ""}

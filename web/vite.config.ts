@@ -52,5 +52,7 @@ export default defineConfig({
       },
     },
   ],
+  // Lets both sites be previewed at once, each from its own exported data.
+  publicDir: process.env.PUBLIC_DIR || "public",
   build: { outDir: "dist" },
 });
